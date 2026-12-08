@@ -38,7 +38,30 @@ CASES = [
     ("profit for 2025", (1, 365), 66795),
 ]
 
-INVALID = ["31 Feb", "hello", "profit for 2027", "from 10 Mar to 5 Mar"]
+INVALID = ["31 Feb", "29 Feb", "hello", "profit for 2027", "from 10 Mar to 5 Mar"]
+
+
+def _xlsx(*rows) -> bytes:
+    import io
+    from openpyxl import Workbook
+    wb = Workbook()
+    for r in rows:
+        wb.active.append(list(r))
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def excel_layout_cases():
+    """Every Excel layout the reader must accept -> expected (date, profit)."""
+    import datetime
+    from excel_io import build_xlsx
+    return [
+        ("generated file (Date | Profit, number)", build_xlsx(227), ("15 Aug", 227)),
+        ("profit as text 'Rs. 1,234'", _xlsx(["Date", "Profit"], ["1 Jan", "Rs. 1,234"]), ("1 Jan", 1234)),
+        ("real Excel date cell", _xlsx(["Date", "Profit"], [datetime.datetime(2025, 1, 1), 1]), ("1 Jan", 1)),
+        ("single cell 'Date: 1 Jan, Profit: Rs. 1'", _xlsx(["Date: 1 Jan, Profit: Rs. 1"]), ("1 Jan", 1)),
+    ]
 
 
 def main():
@@ -69,6 +92,15 @@ def main():
     ok = all(dates.to_day(*dates.from_day(n)) == n for n in range(1, 366)) \
         and dates.label(59) == "28 Feb" and dates.label(60) == "1 Mar" and dates.label(365) == "31 Dec"
     report(ok, "day <-> date mapping (365 days)")
+
+    # 1b. Excel layouts the reader supports
+    from excel_io import read_xlsx
+    for label, data, expected in excel_layout_cases():
+        try:
+            got = read_xlsx(data, label)
+            report(got == expected, f"Excel layout: {label:42} -> {got}")
+        except Exception as e:
+            report(False, f"Excel layout: {label:42} -> raised {e}")
 
     # 2. valid queries
     for q, rng, expected in CASES:
