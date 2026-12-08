@@ -2,6 +2,8 @@
 
 This app answers date-range profit questions from 365 daily **Excel files** stored in Google Drive, and shows how many tokens each query used.
 
+**▶ Demo video:** [profit-rag-demo.mp4](https://github.com/sanjaygowda23/profit-rag/releases/download/v1.0/profit-rag-demo.mp4) (93 MB, downloads the file) · [Release page](https://github.com/sanjaygowda23/profit-rag/releases/tag/v1.0)
+
 Each file `day_NNN.xlsx` has one sheet with this table:
 
 | Date | Profit |
