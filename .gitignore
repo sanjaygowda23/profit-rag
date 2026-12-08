@@ -1,0 +1,17 @@
+# secrets: never commit
+credentials.json
+client_secret*.json
+token.json
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# generated
+data/
+__pycache__/
+*.pyc
+.venv/
+
+# local notes for Claude Code
+CLAUDE.md

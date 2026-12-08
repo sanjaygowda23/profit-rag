@@ -1,0 +1,7 @@
+google-api-python-client
+google-auth
+google-auth-oauthlib   # OAuth desktop login (needed to upload into a personal Drive)
+openai                 # OpenAI-compatible client: Gemini, OpenAI, Groq, Grok, OpenRouter, Ollama
+openpyxl               # create / read the .xlsx day files
+streamlit
+python-dotenv
