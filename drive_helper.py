@@ -84,7 +84,7 @@ def list_folder(service, folder_id: str) -> dict[str, dict]:
             q=f"'{folder_id}' in parents and trashed = false",
             fields="nextPageToken, files(id, name, mimeType)", pageSize=1000, pageToken=page,
             supportsAllDrives=True, includeItemsFromAllDrives=True,
-        ).execute()
+        ).execute(num_retries=3)
         for f in resp.get("files", []):
             files.setdefault(f["name"], f)
             if f["mimeType"] == GSHEET_MIME and not f["name"].endswith(".xlsx"):
@@ -186,8 +186,8 @@ class DriveStore(BaseStore):
             raise DataError(f"{name} was not found in the Drive folder.")
         files = self._service().files()
         if f["mimeType"] == GSHEET_MIME:  # converted to a Google Sheet: export it as .xlsx
-            return files.export_media(fileId=f["id"], mimeType=XLSX_MIME).execute()
-        return files.get_media(fileId=f["id"]).execute()
+            return files.export_media(fileId=f["id"], mimeType=XLSX_MIME).execute(num_retries=3)
+        return files.get_media(fileId=f["id"]).execute(num_retries=3)
 
     def _source(self, day: int) -> str:
         f = self.list_files().get(dates.file_name(day))
