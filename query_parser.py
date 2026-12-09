@@ -141,6 +141,8 @@ SEASONS = re.compile(r"\b(winter|summer|pre-?monsoon|monsoon|rainy\s+season|post
 SEASON_RANGE = {"winter": (1, 59), "summer": (60, 151), "premonsoon": (60, 151), "pre-monsoon": (60, 151),
                 "monsoon": (152, 273), "rainy season": (152, 273), "postmonsoon": (274, 365),
                 "post-monsoon": (274, 365), "autumn": (274, 365)}
+# Words that make a single date vague ("the festive season around Diwali"): the LLM decides the size.
+VAGUE = re.compile(r"\b(?:around|near|about|roughly|approximately|seasons?|festive|period|time)\b")
 MULTI = re.compile(r"\b(?:each|every|all\s+the)\s+(?:weeks?|months?|quarters?|weekends?|mondays?|sundays?)\b")
 NO_TODAY = re.compile(r"\b(?:today|yesterday|tomorrow|tonight|(?:this|current|next|previous)\s+(?:week|month|quarter))\b")
 MONTH_NEXT = re.compile(rf"\bmonth\s+(before|after)\s+{MONTH}")
@@ -339,6 +341,8 @@ def parse_rules(query: str):
         if r := SPAN_AFTER.search(after):                   # "25 dec week" (Christmas week)
             return _span(d, d + unit_days[r[1][0]] - 1)
         if r := RELATIVE.search(before):                    # "2 weeks before 25 dec"
+            if not r[1] and r[2].endswith("s"):             # "the days leading up to X": size unknown
+                return None
             n = int(r[1] or 1) * {"d": 1, "w": 7, "f": 14}[r[2][0]]
             kind = r[3]
             if kind == "around":
@@ -346,7 +350,7 @@ def parse_rules(query: str):
             if kind in ("after", "following"):
                 return _span(d + 1, d + n)
             return _span(d - n, d - 1)
-        if PERIOD_WORDS.search(t):                         # "the week of 15 Aug": let the LLM decide
+        if PERIOD_WORDS.search(t) or VAGUE.search(t):     # "the week of 15 Aug", "season around 20 oct"
             return None
         return _directional(t, f, d, d)
 

@@ -112,7 +112,13 @@ RANGE_CASES = [
     ("summer", (60, 151)),                          # IMD seasons
     ("monsoon season", (152, 273)),
     ("year to date", (1, 365)),
+    ("25 Jan to 5 Feb", (25, 36)),
+    ("Feb 10 to Feb 20", (41, 51)),
+    ("second quarter", (91, 181)),
 ]
+
+# Vague questions must NOT be answered by a rule with a made-up size (they go to the LLM).
+VAGUE_CASES = ["the days leading up to Diwali", "the festive season around Diwali", "profit around 15 Aug"]
 
 # Breakdowns: (query, unit, expected per-period totals). Python must split the range and the
 # rows must add up to the total. All 0 tokens.
@@ -221,6 +227,12 @@ def main():
                        + ("" if ok else f"  (got {totals}, expected {expected})"))
         except Exception as e:
             report(False, f"{q!r:58} -> raised {type(e).__name__}: {e}")
+
+    # 2c. vague questions are left to the LLM, not guessed by a rule
+    from query_parser import parse_rules
+    for q in VAGUE_CASES:
+        got = parse_rules(q)
+        report(got is None, f"{q!r:58} -> {'left to the LLM' if got is None else f'rule guessed {got}'}")
 
     # 3. invalid queries must give a polite error, not an answer
     for q in INVALID:
