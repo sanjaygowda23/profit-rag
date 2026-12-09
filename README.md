@@ -86,12 +86,39 @@ streamlit run app.py
 
 The app answers invalid questions politely instead of guessing: `31 Feb`, `hello`, `profit for 2027`, `from 10 Mar to 5 Mar`.
 
+## Token use
+
+The app tries the cheapest step first and stops as soon as one works:
+
+| Step | When it's used | Tokens |
+|---|---|---|
+| 1. Rules | The question contains a date, month, period or known holiday (almost every question) | **0** |
+| 2. Pre-filter | The question has no date or period words at all, e.g. "hello" | **0** (polite error) |
+| 3. LLM answer cache | The same vague question was already answered by the LLM | **0** |
+| 4. LLM | Only vague phrasing the rules can't pin down, e.g. "the week of Diwali" | about **40** (about 36 in, 4 out) |
+
+`tests.py` checks 92 different phrasings, 8 breakdowns and 11 invalid inputs, and fails if any of them uses a token. The whole suite uses 0 tokens.
+
+How the LLM call is kept small:
+- The LLM never sees the Excel data. It only turns the question into a date range.
+- Holidays are replaced with their dates before the question is sent, so the prompt is shorter and the model doesn't need to know festival dates. For example, "week of Diwali" is sent as "week of 20 oct".
+- The model replies with dates (`20 Oct-26 Oct`), which takes about 4 tokens, and the code converts them to day numbers. In testing, gpt-4o-mini got dates right more often than day-of-year numbers, at about two thirds of the token cost.
+- The reply is capped at 12 tokens (`LLM_MAX_TOKENS`).
+
 ## What the rules handle (0 tokens)
 
-- Date ranges: `1 Jan to 7 Jan`, `Jan 1-7`, `from 5 March till 10 March`
-- Single dates: `15 Aug`, `August 15th`
-- Months: `January`, `January to March`
-- First or last periods: `first week`, `last 7 days`, `first 10 days of March`, `last fortnight`
-- Larger periods: `Q1`, `first quarter`, `second half`, `whole year`
+- **Dates and ranges:** `1 Jan to 7 Jan`, `Jan 1-7`, `15 Aug`, `August 15th`, `01/01`, `07-01-2025`, `2025-01-07`, `1st day of March`, `mid-March`
+- **Open ranges:** `till 15 March`, `since 1 October`, `before April`, `after 20 Dec`, `from August onwards`, `up to the end of June`
+- **Months:** `March`, `January to March`, `Jan, Feb and Mar`, `the month after February`, `3rd month`
+- **First or last periods:** `first week`, `last 7 days`, `first two weeks`, `first 3 months`, `last 2 quarters`, `first 10 days of March`, `last day of February`
+- **Numbered periods:** `second week of February`, `weeks 1 to 4`, `day 1 to day 7`, `the 100th day`
+- **Quarters and halves:** `Q1`, `Q1 and Q2`, `Q1 to Q3`, `second fortnight of March`, `first quarter`, `H1`, `second half of the year`, `first half of March`
+- **Holidays:** fixed ones such as `Christmas`, `Republic Day` and `Independence Day` (15 Aug), and 2025 festival dates such as `Diwali` (20 Oct), `Holi` (14 Mar) and `Eid` (31 Mar)
+- **Relative to a date:** `the two weeks before Christmas`, `10 days after Independence Day`, `3 days around Christmas`, `week of Diwali`, `Christmas week`, `the week starting 10 March`, `week ending 15 Aug`
+- **Weekends** (real 2025 calendar): `first weekend of March`, `the weekend after Holi`, `last weekend of the year`
+- **Seasons** (India Meteorological Department): `winter` Jan–Feb, `summer` Mar–May, `monsoon` Jun–Sep, `post-monsoon` Oct–Dec
+- **Month-wise, weekly and quarterly breakdowns:** `month wise profit`, `monthly profit`, `profit by month`, `month-wise profit for Q1`, `weekly profit for January`, `quarterly profit`. The app shows each period's total in a table, and the rows add up to the overall total.
+- **Whole year:** `whole year`, `annual`, `this year`, `year to date`, `profit for 2025`
+- **Polite 0-token errors:** impossible dates (`31 Feb`), other years, reversed ranges, several separate periods (`first week of each quarter`), "today"-style words (`this month`), and questions with no date at all (`hello`)
 
-Anything else goes to the LLM, which uses about 100 tokens. Examples: *"New Year's Day to Republic Day"* (1–26 Jan, Rs. 351) and *"the second week of February"*.
+Anything else goes to the LLM.

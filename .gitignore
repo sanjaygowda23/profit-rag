@@ -10,6 +10,7 @@ token.json
 # generated
 data/
 __pycache__/
+.llm_cache.json
 *.pyc
 .venv/
 

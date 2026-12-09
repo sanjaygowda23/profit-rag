@@ -9,7 +9,7 @@ import streamlit as st
 import llm_client
 from drive_helper import DataError, DriveStore, LocalStore
 from pipeline import answer, rs
-from query_parser import ParseError
+from query_parser import ParseError, clear_llm_cache
 
 st.set_page_config(page_title="Profit RAG", page_icon="◆", layout="centered")
 
@@ -120,6 +120,9 @@ with right:
                 st.rerun()
         except Exception as e:
             st.warning(f"Data source not ready: {e}")
+        if st.button("Clear LLM answer cache", width="stretch"):
+            clear_llm_cache()
+            st.toast("LLM answer cache cleared")
         if st.button("Reset session", width="stretch"):
             ss.session_tokens, ss.history, ss.last = 0, [], None
             st.rerun()
@@ -181,8 +184,9 @@ elif ss.last:
     _, a, src = ss.last
     p = a.parse
     amount = f"{a.total:,}"
-    badge = ('<span class="badge">Rules · 0 tokens</span>' if p.method == "rules"
-             else f'<span class="badge llm">LLM · {escape(llm_client.model_name())}</span>')
+    badge = {"rules": '<span class="badge">Rules · 0 tokens</span>',
+             "cache": '<span class="badge">Cached LLM answer · 0 tokens</span>'}.get(
+        p.method, f'<span class="badge llm">LLM · {escape(llm_client.model_name())}</span>')
     est = "~" if p.estimated else ""
     st.markdown(f"""
 <div class="card">
@@ -190,13 +194,22 @@ elif ss.last:
   <div class="amount"><small>Rs.</small>{amount}</div>
   <div class="range">{escape(a.range_label)} · {a.days} day{'s' if a.days != 1 else ''}{badge}</div>
   <div class="stats">
-    <div><span>Parsed by</span><b>{'Rules' if p.method == 'rules' else 'LLM'}</b></div>
+    <div><span>Parsed by</span><b>{ {'rules': 'Rules', 'cache': 'Cache'}.get(p.method, 'LLM') }</b></div>
     <div><span>Input tok</span><b>{est}{p.input_tokens}</b></div>
     <div><span>Output tok</span><b>{est}{p.output_tokens}</b></div>
     <div><span>Total tok</span><b>{est}{p.total_tokens}</b></div>
   </div>
 </div>{session_line}
 """, unsafe_allow_html=True)
+
+    if rows := a.breakdown:
+        unit = {"month": "Month", "week": "Week", "quarter": "Quarter"}[p.group]
+        st.markdown(f'<div class="eyebrow" style="margin-top:1.6rem">{unit}-wise · {len(rows)} '
+                    f'{unit.lower()}{"s" if len(rows) != 1 else ""}</div>', unsafe_allow_html=True)
+        st.dataframe([{unit: name, "Days": e - s + 1, "Profit": total} for name, s, e, total in rows],
+                     hide_index=True, width="stretch", height=min(36 * (len(rows) + 1) + 3, 520),
+                     column_config={"Profit": st.column_config.ProgressColumn(
+                         "Profit (Rs.)", format="localized", min_value=0, max_value=max(r[3] for r in rows))})
 
     with st.expander(f"Retrieved {a.days} file{'s' if a.days != 1 else ''} from "
                      f"{'Google Drive' if src == 'drive' else 'local folder'}"):
